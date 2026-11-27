@@ -6,12 +6,12 @@ const mongoose = require("mongoose");
 const PORT = process.env.PORT || 3002;
 const db = process.env.MONGO_ATLAS_URL;
 const cors = require("cors");
-const { PositionsModel } = require("./model/PositionsModel");
 const cookieParser = require("cookie-parser");
 const authRoute = require("./Routes/AuthRoute");
 const User = require("./model/userModel");
 const jwt = require("jsonwebtoken");
 const orderRoutes = require("./Routes/orderRoute");
+const positionsRoute = require("./Routes/positionsRoute");
 const fundsRoutes = require("./Routes/fundsRoute");
 const paymentRoute = require("./Routes/paymentRoute");
 const corsOrigins = require("./util/corsOrigins");
@@ -32,6 +32,7 @@ app.use("/", authRoute);
 app.use("/api/funds", fundsRoutes); // base path for funds
 app.use("/api/payments", paymentRoute);
 app.use("/api", orderRoutes);
+app.use("/", positionsRoute);
 
 app.get("/allHoldings", async (req, res) => {
   // console.log(req.cookies)
@@ -44,11 +45,6 @@ app.get("/allHoldings", async (req, res) => {
   let user = await User.findById(userId).populate("holdings");
   // console.log(user.holdings);
   res.status(200).json({ name: user.username, holdings: user.holdings });
-});
-
-app.get("/allPositions", async (req, res) => {
-  let allPositions = await PositionsModel.find();
-  res.status(200).json(allPositions);
 });
 
 // health check route

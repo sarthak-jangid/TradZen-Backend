@@ -36,6 +36,17 @@ This is the backend service for **TradZen**, a full-stack stock trading platform
 - Modular codebase following MVC architecture
 - Cross-origin access for frontend and dashboard apps
 
+## Paper-trading prices
+
+Order prices are resolved on the server from `util/marketQuotes.js`; prices
+included in client requests are ignored. These are fixed sample quotes for
+paper trading, not live market data. Live trading requires a trusted quote
+provider and server-side freshness checks.
+
+The `/allPositions` endpoint requires authentication and returns records owned
+by the authenticated user. Existing position documents without an owner are
+not returned; assign ownership only after confirming who they belong to.
+
 ---
 
 ## CORS origins

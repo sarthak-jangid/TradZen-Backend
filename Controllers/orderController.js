@@ -3,6 +3,9 @@ const jwt = require("jsonwebtoken");
 const { HoldingsModel } = require("../model/HoldingsModel");
 const { FundsModel } = require("../model/FundsModel");
 const User = require("../model/userModel");
+const { getMarketQuote } = require("../util/marketQuotes");
+
+const formatPercent = (value) => `${value > 0 ? "+" : ""}${value.toFixed(2)}%`;
 
 // GET /api/orders/:userId
 module.exports.getOrdersByUser = async (req, res) => {
@@ -31,8 +34,26 @@ module.exports.placeOrder = async (req, res) => {
     const decoded = jwt.verify(token, process.env.TOKEN_KEY);
     const userId = decoded.id; // You signed token with user._id
 
-    const { name, qty, price, mode, stock } = req.body;
-    let newOrder = new OrdersModel({
+    const { name: requestedName, qty: requestedQty, mode } = req.body || {};
+    const name =
+      typeof requestedName === "string" ? requestedName.trim().toUpperCase() : "";
+    const qty = Number(requestedQty);
+
+    if (!Number.isInteger(qty) || qty < 1 || qty > 100) {
+      return res.status(400).send("Quantity must be a whole number between 1 and 100");
+    }
+
+    if (mode !== "BUY" && mode !== "SELL") {
+      return res.status(400).send("Invalid order mode");
+    }
+
+    const quote = getMarketQuote(name);
+    if (!quote) {
+      return res.status(400).send("Unsupported stock symbol");
+    }
+
+    const price = quote.price;
+    const newOrder = new OrdersModel({
       user: userId,
       name: name,
       qty: qty,
@@ -41,10 +62,7 @@ module.exports.placeOrder = async (req, res) => {
       date: new Date(),
     });
 
-    // if the mode is Buy.
-
-    if (mode == "BUY") {
-      // console.log("work");
+    if (mode === "BUY") {
       const totalBuyCost = qty * price;
 
       const fund = await FundsModel.findOne({ user: userId });
@@ -55,36 +73,34 @@ module.exports.placeOrder = async (req, res) => {
           .send("Insufficient funds to complete this order");
       }
 
-      const holding = await HoldingsModel.findOne({
-        user: userId,
-        name: name,
-        price: price,
-      });
-      // console.log(holding);
+      const holding = await HoldingsModel.findOne({ user: userId, name });
 
       if (holding) {
-        // console.log("okk");
-        holding.qty += qty;
+        const totalQty = holding.qty + qty;
+        holding.avg =
+          (holding.avg * holding.qty + price * qty) / totalQty;
+        holding.qty = totalQty;
+        holding.price = price;
+        holding.net = formatPercent(((price - holding.avg) / holding.avg) * 100);
+        holding.day = quote.day;
         await holding.save();
       } else {
-        // 2. Always add a new holding (even if one exists)
-        let newHolding = new HoldingsModel({
+        const newHolding = new HoldingsModel({
           user: userId,
           name: name,
           qty: qty,
           avg: price,
           price: price,
-          net: ((stock.price - price) / price) * 100,
-          day: stock.percent,
+          net: formatPercent(0),
+          day: quote.day,
         });
         await newHolding.save();
 
-        // 4. Push holding into user's holdings array
         await User.findByIdAndUpdate(userId, {
           $push: { holdings: newHolding._id },
         });
       }
-      // Update funds: reduce available cash, increase used margin
+
       fund.availableCash -= totalBuyCost;
       fund.usedMargin += totalBuyCost;
 
@@ -93,52 +109,48 @@ module.exports.placeOrder = async (req, res) => {
       return res.send("order placed and holding added");
     }
 
-    // if the mode is Sell
-    if (mode == "SELL") {
-      // console.log("work");
-      const existing = await HoldingsModel.findOne({
-        user: userId,
-        name,
-      });
+    const existing = await HoldingsModel.findOne({ user: userId, name });
 
-      if (!existing) {
-        return res.status(400).send("Cannot sell stock that you don't hold");
-      }
-
-      if (existing.qty < qty) {
-        return res
-          .status(400)
-          .send("Cannot sell more than the quantity you hold");
-      }
-
-      const totalSellValue = qty * price;
-
-      existing.qty -= qty;
-
-      const fund = await FundsModel.findOne({ user: userId });
-
-      // ✅ Always update funds
-      fund.availableCash += totalSellValue;
-      fund.usedMargin -= totalSellValue;
-      if (fund.usedMargin < 0) fund.usedMargin = 0;
-
-      await fund.save();
-
-      if (existing.qty === 0) {
-        await HoldingsModel.deleteOne({ _id: existing._id });
-
-        // Remove it from the user's holdings array
-        await User.findByIdAndUpdate(userId, {
-          $pull: { holdings: existing._id },
-        });
-      } else {
-        await existing.save();
-      }
-
-      await newOrder.save();
-      return res.send("Sell order placed and holding updated");
+    if (!existing) {
+      return res.status(400).send("Cannot sell stock that you don't hold");
     }
-    res.status(400).send("Invalid order mode");
+
+    if (existing.qty < qty) {
+      return res
+        .status(400)
+        .send("Cannot sell more than the quantity you hold");
+    }
+
+    const fund = await FundsModel.findOne({ user: userId });
+    if (!fund) {
+      return res.status(404).send("Funds not found for user");
+    }
+
+    const totalSellValue = qty * price;
+
+    existing.qty -= qty;
+    existing.price = price;
+    existing.day = quote.day;
+    existing.net = formatPercent(((price - existing.avg) / existing.avg) * 100);
+
+    fund.availableCash += totalSellValue;
+    fund.usedMargin -= totalSellValue;
+    if (fund.usedMargin < 0) fund.usedMargin = 0;
+
+    await fund.save();
+
+    if (existing.qty === 0) {
+      await HoldingsModel.deleteOne({ _id: existing._id });
+
+      await User.findByIdAndUpdate(userId, {
+        $pull: { holdings: existing._id },
+      });
+    } else {
+      await existing.save();
+    }
+
+    await newOrder.save();
+    return res.send("Sell order placed and holding updated");
   } catch (err) {
     res
       .status(500)
