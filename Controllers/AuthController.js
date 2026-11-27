@@ -3,6 +3,19 @@ const { createSecretToken } = require("../util/SecretToken");
 const bcrypt = require("bcryptjs");
 const { FundsModel } = require("../model/FundsModel");
 
+const getAuthCookieOptions = (req) => {
+  const isSecure =
+    process.env.NODE_ENV === "production" ||
+    req.get("origin")?.startsWith("https://");
+
+  return {
+    httpOnly: true,
+    secure: Boolean(isSecure),
+    sameSite: isSecure ? "none" : "lax",
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+  };
+};
+
 module.exports.Signup = async (req, res) => {
   try {
     // console.log("work");
@@ -53,14 +66,7 @@ module.exports.Signup = async (req, res) => {
       // console.log("New fund created:", newFund);
     }
 
-    // Set cookie
-    res.cookie("token", token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      // sameSite: "Lax",
-      sameSite: "None",
-      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days in milliseconds
-    });
+    res.cookie("token", token, getAuthCookieOptions(req));
 
     // Send success response
     return res.status(201).json({
@@ -71,10 +77,8 @@ module.exports.Signup = async (req, res) => {
         email: user.email,
         username: user.username,
       },
-      token,
     });
   } catch (error) {
-    console.error("Signup Error:", error);
     return res
       .status(500)
       .json({ message: "Internal Server Error", success: false });
@@ -125,14 +129,7 @@ module.exports.Login = async (req, res) => {
     // Generate token
     const token = createSecretToken(user._id);
 
-    // Set secure cookie
-    res.cookie("token", token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      // sameSite: "Lax",
-      sameSite: "None",
-      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days in milliseconds
-    });
+    res.cookie("token", token, getAuthCookieOptions(req));
 
     // Send success response
     return res.status(200).json({
@@ -143,10 +140,8 @@ module.exports.Login = async (req, res) => {
         email: user.email,
         username: user.username,
       },
-      token,
     });
   } catch (error) {
-    console.error("Login Error:", error);
     return res
       .status(500)
       .json({ success: false, message: "Internal Server Error" });
@@ -155,12 +150,7 @@ module.exports.Login = async (req, res) => {
 
 module.exports.Logout = async (req, res) => {
   try {
-    res.clearCookie("token", {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      // sameSite: "Lax",
-      sameSite: "None",
-    });
+    res.clearCookie("token", getAuthCookieOptions(req));
     return res.status(200).json({ message: "Logout successful" });
   } catch (error) {
     return res.status(500).json({ error: "Logout failed" });

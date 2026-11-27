@@ -1,7 +1,6 @@
 const Razorpay = require("razorpay");
 
 if (!process.env.RAZORPAY_API_KEY || !process.env.RAZORPAY_API_SECRET) {
-  console.error("Razorpay credentials missing in .env");
   return null;
 }
 

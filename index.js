@@ -14,22 +14,19 @@ const jwt = require("jsonwebtoken");
 const orderRoutes = require("./Routes/orderRoute");
 const fundsRoutes = require("./Routes/fundsRoute");
 const paymentRoute = require("./Routes/paymentRoute");
+const corsOrigins = require("./util/corsOrigins");
 
 app.use(express.json());
 app.use(cookieParser());
 
 app.use(
   cors({
-    origin: [
-      "https://tradzen-frontend-1.onrender.com",
-      "https://tradzen-dashboard.onrender.com",
-      "http://localhost:5173",
-      "http://localhost:5174"
-    ], //  allow both ports
+    origin: corsOrigins,
     methods: ["GET", "POST", "PUT", "DELETE"],
     credentials: true,
   })
 );
+
 
 app.use("/", authRoute);
 app.use("/api/funds", fundsRoutes); // base path for funds
@@ -54,6 +51,13 @@ app.get("/allPositions", async (req, res) => {
   res.status(200).json(allPositions);
 });
 
+// health check route
+app.get("/health", (req, res) => {
+  res.status(200).json({
+    msg: "Working"
+  })
+})
+
 mongoose
   .connect(db)
   .then(() => {
@@ -64,5 +68,5 @@ mongoose
   });
 
 app.listen(PORT, "0.0.0.0", () => {
-  console.log("connection done");
+  console.log("connection done", PORT);
 });

@@ -38,6 +38,12 @@ This is the backend service for **TradZen**, a full-stack stock trading platform
 
 ---
 
+## CORS origins
+
+Set `CORS_ORIGINS` in the backend `.env` as a comma-separated list of allowed
+frontend origins. Local defaults are ports `5173` and `5174`; see
+`.env.example` for the deployed and local URLs.
+
 ## 🔧 Getting Started (Local Development)
 
 ### 1. Clone the repo

@@ -18,7 +18,6 @@ module.exports.getOrdersByUser = async (req, res) => {
 
     res.status(200).json(orders);
   } catch (err) {
-    console.error("Error fetching orders:", err);
     res.status(500).json({ error: "Internal Server Error" });
   }
 };
@@ -33,8 +32,6 @@ module.exports.placeOrder = async (req, res) => {
     const userId = decoded.id; // You signed token with user._id
 
     const { name, qty, price, mode, stock } = req.body;
-    console.log(req.body);
-    // 1. Save the order
     let newOrder = new OrdersModel({
       user: userId,
       name: name,
@@ -43,7 +40,6 @@ module.exports.placeOrder = async (req, res) => {
       mode: mode,
       date: new Date(),
     });
-    await newOrder.save();
 
     // if the mode is Buy.
 
@@ -93,6 +89,7 @@ module.exports.placeOrder = async (req, res) => {
       fund.usedMargin += totalBuyCost;
 
       await fund.save();
+      await newOrder.save();
       return res.send("order placed and holding added");
     }
 
@@ -138,11 +135,11 @@ module.exports.placeOrder = async (req, res) => {
         await existing.save();
       }
 
+      await newOrder.save();
       return res.send("Sell order placed and holding updated");
     }
     res.status(400).send("Invalid order mode");
   } catch (err) {
-    console.error(err); //  Log the real error
     res
       .status(500)
       .send(err.message || "Error placing order or adding holding");

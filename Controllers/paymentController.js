@@ -44,7 +44,6 @@
       const order = await razorpayInstance.orders.create(options);
       return res.status(200).json({ success: true, order });
     } catch (error) {
-      console.error("Error creating Razorpay order:", error);
       res.status(500).json({
         success: false,
         message: "Failed to create Razorpay order",
@@ -82,7 +81,6 @@
 
       return res.status(200).json({ success: true, message: "Funds updated" });
     } catch (err) {
-      console.error("Error updating funds:", err);
       res.status(500).json({ success: false, message: "Internal server error" });
     }
   };

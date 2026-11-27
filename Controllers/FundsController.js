@@ -17,7 +17,6 @@ const getUserFunds = async (req, res) => {
 
     res.status(200).json({ success: true, funds });
   } catch (error) {
-    console.error("Error fetching funds:", error);
     res.status(500).json({ success: false, message: "Server error" });
   }
 };
@@ -50,7 +49,6 @@ const updateUserFunds = async (req, res) => {
 
     res.status(200).json({ success: true, funds: updated });
   } catch (error) {
-    console.error("Error updating funds:", error);
     res.status(500).json({ success: false, message: "Server error" });
   }
 };
@@ -86,7 +84,6 @@ const withdrawFunds = async (req, res) => {
       .status(200)
       .json({ message: "Withdrawal successful", funds: userFunds });
   } catch (err) {
-    console.error("Withdraw error:", err);
     res.status(500).json({ message: "Withdrawal failed" });
   }
 };
